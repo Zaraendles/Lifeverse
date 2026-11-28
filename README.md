@@ -1,2 +1,80 @@
-# Lifeverse
-LIFEVERSE — a living virtual world simulation (not a game): citizens live full lives (birth, school, jobs, marriage, retirement) in a realistic 3D city with traffic, economy and seasons. Python + SQLite + FastAPI + Godot 4.
+# 🌍 LIFEVERSE — Where Virtual Life Never Stops
+
+**This is not a game.** There are no levels, no scores, no winning. LIFEVERSE is a
+*living-world simulation* — a small digital twin of a real city, in the spirit of a
+city simulator's realism but with the focus on **life itself**: 100 citizens with names,
+families, personalities, homes, jobs and memories live in a city of districts, avenues
+and traffic — waking, working, eating, socialising, earning and spending —
+**whether you watch them or not.** You don't "play" LIFEVERSE. You *live in it*,
+or simply watch a world live.
+
+## v0.4 — Lifepath update (modelled on Cities: Skylines II's citizen simulation)
+Studied from CS2's dev diaries & wiki, rebuilt in LIFEVERSE's own engine:
+- 👶➡️⚰️ **Full lifepath** — birth, school, graduation, first job, marriage, retirement at 65,
+  old age and death; family members grieve and remember. New babies are born and new
+  families move in, so the city never empties.
+- 🎓 **Education shapes careers** — 5 education levels; university graduates become doctors,
+  engineers, managers; others take service/industrial jobs (exactly CS2's model).
+- 🗓️ **Compressed time** — 1 day = 1 month (CS2 does the same), a season lasts 3 days,
+  a year 12: you can watch a whole life in minutes.
+- 🏙️ **A denser, realer city** — 150 buildings fill the blocks; downtown has a true skyline.
+- ❄️🌧️ **Seasons & weather you can see** — snow-covered roofs and snowfall in winter,
+  autumn colours, rain streaks; citizens choose indoor leisure when it rains.
+- 🚦 **Traffic demand** — 60 vehicles exist, but only ~10 are out at 3am and ~55 at rush hour.
+
+## v0.3 — REAL VIEW
+- 🏙️ **Isometric 3D city view** (`lifeverse/isoview.py`) — the simulation filmed as a real
+  3D-looking city: shaded towers with windows that light up at night, houses, avenues with
+  moving cars and headlight glow, parks with trees, tiny citizens walking, moon & sun.
+  The new demo film (`python3 make_demo3.py` + ffmpeg) is rendered with it — still 100%
+  the real simulation underneath, never a staged animation.
+
+## v0.2 — Realism update
+- 🏙️ **Districts & skyline** — downtown office towers (up to ~75 m), residential blocks,
+  a commercial centre and an industrial zone; every building has a real height
+- 🚗 **Living traffic** — 35 vehicles (cars, buses, taxis, trucks) drive the avenue grid,
+  slow down in congestion, turn at intersections; buses stop for passengers; rush hours at 08:00 & 17:00
+- 🌳 Parks with trees, asphalt roads with lane markings (dashboard, demo & Godot)
+- 🎮 Godot 4 client: procedural window facades lit at night, rooftops, roads, moving 3D cars
+
+Full design: [ARCHITECTURE.md](ARCHITECTURE.md)
+
+## What's real in v0.1 (not a mockup)
+- ✅ 100 unique citizens, families, Big-Five-style personalities, relationship scores, memories
+- ✅ Daily schedules + needs-driven brain (hunger/energy/health can override the schedule)
+- ✅ City: houses, apartments, hospital, school, offices, markets, cafes, factory, city hall, park
+- ✅ Economy: daily wages, real purchases (money & stock move), weekly rent, supply/demand prices
+- ✅ Day/night cycle, seasons (90 days), weather — all affect behaviour
+- ✅ LOD simulation: detailed near the player, cheap-but-alive in the background
+- ✅ Whole world saves/restores in SQLite
+- ✅ Player citizen: move, take a job, buy a house (API + dashboard + Godot)
+- ✅ Random life events: promotions, illness, festivals…
+
+## Run it (Termux / any Python 3, zero dependencies for the core)
+```bash
+cd lifeverse
+python3 -m lifeverse.cli new      # create the world
+python3 -m lifeverse.cli run 168  # live 7 in-game days, headless
+python3 -m lifeverse.cli stats    # see what your citizens did
+```
+
+## Run the dashboard + API
+```bash
+pip install fastapi uvicorn
+uvicorn lifeverse.api:app --port 8900
+# open http://127.0.0.1:8900  → live city map, click citizens, WASD moves you
+```
+
+## Run the 3D world (Godot 4)
+1. Start the API above. 2. Open the `godot/` folder in Godot 4.x. 3. Press Play.
+The city, citizens and day/night sun are all built from the live simulation.
+
+## Tests
+```bash
+python3 tests/test_lifeverse.py   # or: python3 -m pytest tests/ -q
+```
+
+## Roadmap
+v0.2 Godot interiors + vehicles/traffic + dialogue UI · v0.3 marriage, children, ageing ·
+v0.4 player career & business ownership · v1.0 second city, 1,000+ citizens (region system —
+already prepared in the architecture).

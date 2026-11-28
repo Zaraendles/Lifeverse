@@ -1,0 +1,4 @@
+# Core simulation + CLI: NO dependencies (pure Python stdlib).
+# Only the API/dashboard server needs these:
+fastapi
+uvicorn

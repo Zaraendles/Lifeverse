@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIFEVERSE — Living World Dashboard</title>
+<style>
+ body{margin:0;font-family:system-ui;background:#0f1420;color:#e8ecf4}
+ header{padding:10px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#161d2e}
+ button{background:#2b6cb0;color:#fff;border:0;padding:7px 14px;border-radius:8px;cursor:pointer}
+ #wrap{display:flex;gap:12px;padding:12px;flex-wrap:wrap}
+ canvas{background:#1d2b1d;border-radius:12px;max-width:100%}
+ #side{flex:1;min-width:260px;background:#161d2e;border-radius:12px;padding:14px;max-height:640px;overflow:auto}
+ .cit{padding:6px 8px;border-radius:6px;cursor:pointer}.cit:hover{background:#22304d}
+ small{color:#9fb0c9}
+</style></head><body>
+<header>
+ <b>🌍 LIFEVERSE</b><span id="clock">…</span>
+ <button onclick="tick(1)">⏩ 1 hour</button><button onclick="tick(24)">⏩ 1 day</button>
+ <button id="playBtn" onclick="togglePlay()">▶ Auto</button>
+ <button onclick="save()">💾 Save</button>
+ <span><small>Move player: WASD / arrow keys · Click a citizen to inspect</small></span>
+</header>
+<div id="wrap">
+ <canvas id="map" width="640" height="640"></canvas>
+ <div id="side"><h3 id="stats">Loading…</h3><div id="detail"><small>Click any dot on the map.</small></div><h4>Events</h4><div id="events"></div><h4>Citizens</h4><div id="list"></div></div>
+</div>
+<script>
+const API = location.origin.startsWith('http') ? '' : 'http://127.0.0.1:8900';
+let W=null, playing=false, sel=null;
+const cv=document.getElementById('map'), ctx=cv.getContext('2d');
+const COLORS={house:'#8a6d3b',apartment:'#a08c5a',hospital:'#e05252',school:'#4a90d9',office:'#7a7af0',market:'#e0a52e',cafe:'#e07ab0',factory:'#888',cityhall:'#c9c9c9',park:'#3f9e4d'};
+async function load(){ const r=await fetch(API+'/state'); W=await r.json(); draw(); panel(); }
+async function tick(n){ await fetch(API+'/tick?n='+n,{method:'POST'}); load(); }
+async function save(){ await fetch(API+'/save',{method:'POST'}); alert('World saved ✔'); }
+function togglePlay(){ playing=!playing; document.getElementById('playBtn').textContent=playing?'⏸ Auto':'▶ Auto'; }
+setInterval(()=>{ if(playing) tick(1); },1500);
+function draw(){
+ if(!W) return; const s=640/500;
+ ctx.fillStyle = W.is_day ? '#24402a' : '#101a30'; ctx.fillRect(0,0,640,640);
+ for(const st of [50,150,250,350,450]){ ctx.fillStyle='#2e2e38'; ctx.fillRect(st*s-9,0,18,640); ctx.fillRect(0,st*s-9,640,18);
+   ctx.strokeStyle='rgba(255,220,120,.55)'; ctx.setLineDash([10,10]); ctx.beginPath();ctx.moveTo(st*s,0);ctx.lineTo(st*s,640);ctx.stroke(); ctx.beginPath();ctx.moveTo(0,st*s);ctx.lineTo(640,st*s);ctx.stroke(); ctx.setLineDash([]); }
+ for(const b of W.buildings){ ctx.fillStyle=COLORS[b.kind]||'#fff'; const sz=b.kind==='park'?26:Math.max(9,(b.height||8)/4); ctx.fillRect(b.x*s-sz/2,b.y*s-sz/2,sz,sz); }
+ for(const v of (W.vehicles||[])){ if(v.active===false) continue; ctx.fillStyle=v.color; const L=v.kind==='bus'||v.kind==='truck'?13:9;
+   if(v.axis==='h') ctx.fillRect(v.x*s-L/2, v.y*s-3, L, 6); else ctx.fillRect(v.x*s-3, v.y*s-L/2, 6, L); }
+ for(const c of W.citizens){ ctx.beginPath(); ctx.arc(c.x*s,c.y*s, c.is_player?6:3.5,0,7);
+   ctx.fillStyle = c.is_player ? '#ffdf3a' : (c.state==='sleep'?'#5a6f9e': c.state==='work'?'#ffb03a':'#7ae08a'); ctx.fill(); }
+ document.getElementById('clock').textContent = `Day ${W.day} · ${String(W.hour).padStart(2,'0')}:00 · ${W.season} · ${W.weather} ${W.is_day?'☀️':'🌙'}`;
+}
+function panel(){
+ document.getElementById('stats').textContent = `${W.city} — Pop ${W.population} · 😊 ${W.avg_happiness} · 💰 avg $${W.avg_money}`;
+ document.getElementById('events').innerHTML = W.events.slice(-8).map(e=>`<div><small>${e}</small></div>`).join('');
+ document.getElementById('list').innerHTML = W.citizens.map(c=>`<div class="cit" onclick="show(${c.id})">${c.is_player?'⭐ ':''}${c.name} <small>${c.job} · ${c.state} · $${Math.round(c.money)}</small></div>`).join('');
+ if(sel!=null) show(sel,false);
+}
+async function show(id,reload=true){ sel=id; const r=await fetch(API+'/citizen/'+id); const c=await r.json();
+ const bonds=Object.entries(c.relationships).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>{const o=W.citizens.find(x=>x.id==k);return o?`${o.name}: ${Math.round(v)}`:''}).join('<br>');
+ document.getElementById('detail').innerHTML=`<h3>${c.name}</h3><small>Age ${c.age} · ${c.job} · $${Math.round(c.money)}<br>
+ ❤️ health ${Math.round(c.health)} · 🍔 hunger ${Math.round(c.hunger)} · ⚡ energy ${Math.round(c.energy)}<br>
+ 😊 happiness ${c.happiness} · state: ${c.state} · LOD ${c.lod}<br><b>Top bonds</b><br>${bonds||'—'}<br>
+ <b>Memories</b><br>${(c.memories||[]).slice(-3).map(m=>'Day '+m.day+': '+m.text).join('<br>')||'—'}</small><hr>`;
+}
+cv.addEventListener('click',e=>{ if(!W)return; const r=cv.getBoundingClientRect(); const x=(e.clientX-r.left)/r.width*500, y=(e.clientY-r.top)/r.height*500;
+ let best=null,bd=1e9; for(const c of W.citizens){const d=Math.hypot(c.x-x,c.y-y); if(d<bd){bd=d;best=c;}} if(best&&bd<15) show(best.id); });
+document.addEventListener('keydown',async e=>{ const k=e.key.toLowerCase(); const step=12; let dx=0,dy=0;
+ if(k==='w'||k==='arrowup')dy=-step; if(k==='s'||k==='arrowdown')dy=step; if(k==='a'||k==='arrowleft')dx=-step; if(k==='d'||k==='arrowright')dx=step;
+ if(dx||dy){ await fetch(API+'/player/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dx,dy})}); load(); }});
+load();
+</script></body></html>

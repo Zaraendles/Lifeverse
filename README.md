@@ -78,3 +78,9 @@ python3 tests/test_lifeverse.py   # or: python3 -m pytest tests/ -q
 v0.2 Godot interiors + vehicles/traffic + dialogue UI · v0.3 marriage, children, ageing ·
 v0.4 player career & business ownership · v1.0 second city, 1,000+ citizens (region system —
 already prepared in the architecture).
+
+## v0.5 — Street Level (built by studying CS2 gameplay on YouTube)
+Close-up camera like the gameplay videos: sidewalks along every street, traffic
+lights cycling at intersections, parked cars lining the roads, shop signs
+(MARKET / CAFE / OFFICE / FACTORY), and people big enough to see living their day.
+Film: `python3 make_demo4.py`.

@@ -33,13 +33,19 @@ class IsoView:
         return (self.cx + (x - y) * 0.866 * self.s,
                 self.cy + (x + y) * 0.5 * self.s - z * 2.0 * self.s)
 
-    def frame(self, world, t_frac: float = 0.0) -> Image.Image:
+    def frame(self, world, t_frac: float = 0.0, focus=None, zoom: float = 1.0) -> Image.Image:
         hour = world.hour
         day_f = 1.0 if 7 <= hour < 17 else 0.55 if hour in (6, 17, 18) else 0.0  # daylight factor
         night = day_f == 0.0
-        # gentle cinematic camera drift + slow zoom
-        self.cx = 565 + 26 * math.sin(t_frac * math.pi * 2)
-        self.s = 1.0 + 0.07 * t_frac
+        # camera: wide city view, or a street-level close-up when focus+zoom are given
+        if focus:
+            self.s = zoom
+            fx, fy = focus
+            self.cx = W / 2 - (fx - fy) * 0.866 * self.s
+            self.cy = 330 - (fx + fy) * 0.5 * self.s
+        else:
+            self.cx = 565 + 26 * math.sin(t_frac * math.pi * 2)
+            self.s = 1.0 + 0.07 * t_frac
         sky = (10, 14, 30) if night else (86, 138, 190) if day_f == 1 else (208, 152, 106)
         img = Image.new("RGB", (W, H), sky)
         d = ImageDraw.Draw(img, "RGBA")
@@ -57,9 +63,14 @@ class IsoView:
         if night and world.season == "winter": grass = (90, 100, 118)
         ground = [self.proj(0, 0), self.proj(500, 0), self.proj(500, 500), self.proj(0, 500)]
         d.polygon(ground, fill=grass)
-        # roads
+        # roads (close-ups get sidewalks, like real streets in the gameplay videos)
         asphalt = (40, 40, 48) if not night else (26, 26, 34)
+        close = self.s > 1.5
         for st in STREETS:
+            if close:
+                walk = (168, 168, 172) if not night else (70, 70, 80)
+                d.polygon([self.proj(st-8, 0), self.proj(st+8, 0), self.proj(st+8, 500), self.proj(st-8, 500)], fill=walk)
+                d.polygon([self.proj(0, st-8), self.proj(500, st-8), self.proj(500, st+8), self.proj(0, st+8)], fill=walk)
             d.polygon([self.proj(st-5, 0), self.proj(st+5, 0), self.proj(st+5, 500), self.proj(st-5, 500)], fill=asphalt)
             d.polygon([self.proj(0, st-5), self.proj(500, st-5), self.proj(500, st+5), self.proj(0, st+5)], fill=asphalt)
             for dash in range(8, 500, 26):
@@ -72,6 +83,7 @@ class IsoView:
         for b in world.buildings.values(): items.append((b.x + b.y, "b", b))
         for v in world.vehicles.values():
             if v.active: items.append((v.x + v.y + 0.5, "v", v))
+            elif close: items.append((v.x + v.y + 0.4, "p", v))  # parked cars line the streets
         for c in world.citizens.values(): items.append((c.x + c.y + 1.0, "c", c))
         items.sort(key=lambda t: t[0])
         glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -79,7 +91,16 @@ class IsoView:
         for _, kind, o in items:
             if kind == "b": self._building(d, o, day_f, night)
             elif kind == "v": self._vehicle(d, gd, o, night)
+            elif kind == "p": self._vehicle(d, gd, o, night, parked=True)
             else: self._citizen(d, o)
+        if close:  # traffic lights at the intersections, cycling with time
+            for sx in STREETS:
+                for sy in STREETS:
+                    lx, ly = self.proj(sx + 8, sy + 8)
+                    if -20 < lx < W + 20 and -20 < ly < H + 20:
+                        green_ns = (world.tick // 3) % 2 == 0
+                        d.rectangle([lx-2, ly-13, lx+2, ly], fill=(30, 30, 34))
+                        d.ellipse([lx-3, ly-16, lx+3, ly-10], fill=(64, 230, 110) if green_ns else (238, 70, 60))
         if night:
             img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
             d = ImageDraw.Draw(img, "RGBA")
@@ -123,6 +144,10 @@ class IsoView:
         d.polygon([c01, c11, t11, t01], fill=left)    # south-west face (toward +y)
         d.polygon([c10, c11, t11, t10], fill=right)   # south-east face (toward +x)
         d.polygon([t00, t10, t11, t01], fill=top)
+        if self.s > 1.5 and b.kind in ("market", "cafe", "hospital", "school", "office", "factory"):
+            tcx = (t00[0] + t11[0]) / 2; tcy = (t00[1] + t11[1]) / 2
+            d.text((tcx, tcy - 16), b.kind.upper(), font=_font(12, True), fill=(255, 255, 255), anchor="mm",
+                   stroke_width=2, stroke_fill=(20, 20, 26))
         # windows on the two visible faces
         rng = random.Random(b.id * 31 + 5)
         rows = max(1, int(h / 7)); cols = max(2, int(fp / 3.4))
@@ -140,16 +165,19 @@ class IsoView:
                         wc = (168, 198, 226) if lit else (92, 108, 134)
                     d.rectangle([gx-1.6, gy-2.2, gx+1.6, gy+2.2], fill=wc)
 
-    def _vehicle(self, d, gd, v, night):
+    def _vehicle(self, d, gd, v, night, parked=False):
         col = tuple(int(v.color[i:i+2], 16) for i in (1, 3, 5))
         L = 10.0 if v.kind in ("bus", "truck") else 6.5
         Wd = 3.4
+        ox, oy = (0, 8) if parked and v.axis == "h" else (8, 0) if parked else (0, 0)
+        vx, vy = v.x + ox, v.y + oy
         if v.axis == "h":
-            corners = [(v.x - L/2, v.y - Wd/2), (v.x + L/2, v.y - Wd/2), (v.x + L/2, v.y + Wd/2), (v.x - L/2, v.y + Wd/2)]
-            front = self.proj(v.x + v.direction * L/2, v.y)
+            corners = [(vx - L/2, vy - Wd/2), (vx + L/2, vy - Wd/2), (vx + L/2, vy + Wd/2), (vx - L/2, vy + Wd/2)]
+            front = self.proj(vx + v.direction * L/2, vy)
         else:
-            corners = [(v.x - Wd/2, v.y - L/2), (v.x + Wd/2, v.y - L/2), (v.x + Wd/2, v.y + L/2), (v.x - Wd/2, v.y + L/2)]
-            front = self.proj(v.x, v.y + v.direction * L/2)
+            corners = [(vx - Wd/2, vy - L/2), (vx + Wd/2, vy - L/2), (vx + Wd/2, vy + L/2), (vx - Wd/2, vy + L/2)]
+            front = self.proj(vx, vy + v.direction * L/2)
+        if parked: night = False
         pts = [self.proj(x, y) for x, y in corners]
         tpts = [self.proj(x, y, 2.2) for x, y in corners]
         d.polygon([pts[3], pts[2], tpts[2], tpts[3]], fill=_shade(col, 0.75))
@@ -160,12 +188,13 @@ class IsoView:
 
     def _citizen(self, d, c):
         x, y = self.proj(c.x, c.y)
+        k = min(2.1, max(1.0, self.s * 0.95))  # people grow in street-level close-ups
         col = (255, 222, 60) if c.is_player else STATE_RGB.get(c.state, (220, 220, 220))
-        d.ellipse([x-3, y-1, x+3, y+1.6], fill=(0, 0, 0, 70))
-        d.line([x, y, x, y-5], fill=col, width=2)
-        d.ellipse([x-1.7, y-8.4, x+1.7, y-5], fill=(238, 200, 160))
+        d.ellipse([x-3*k, y-1, x+3*k, y+1.6*k], fill=(0, 0, 0, 70))
+        d.line([x, y, x, y-5*k], fill=col, width=max(2, int(2*k)))
+        d.ellipse([x-1.7*k, y-8.4*k, x+1.7*k, y-5*k], fill=(238, 200, 160))
         if c.is_player:
-            d.ellipse([x-6, y-11, x+6, y+3], outline=(255, 222, 60), width=2)
+            d.ellipse([x-6*k, y-11*k, x+6*k, y+3*k], outline=(255, 222, 60), width=2)
 
     def _hud(self, d, world, night):
         panel = (8, 12, 24, 205)

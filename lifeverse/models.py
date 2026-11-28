@@ -26,6 +26,8 @@ class Citizen:
     personality: dict = field(default_factory=dict)
     state: str = "idle"          # sleep/work/eat/social/travel/rest/hospital/school/leisure
     target_id: int = -1          # building being travelled to
+    path: list = field(default_factory=list)   # street-route waypoints to the target
+    path_for: int = -999         # building id the current path was built for
     relationships: dict = field(default_factory=dict)  # citizen_id(str) -> -100..100
     memories: list = field(default_factory=list)       # [{day, text, feeling}]
     is_player: bool = False

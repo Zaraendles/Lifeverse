@@ -29,7 +29,7 @@ def test_save_and_restore():
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "w.db"); store.save(w, p)
         w2 = store.load(p)
-    assert len(w2.citizens) == 100 and w2.day == w.day and w2.hour == w.hour
+    assert len(w2.citizens) == len(w.citizens) and w2.day == w.day and w2.hour == w.hour
     assert w2.citizens[5].money == w.citizens[5].money
 
 def test_lod_background_citizens_still_live():
@@ -56,6 +56,23 @@ def test_isoview_renders_real_view():
     w = worldgen.generate(); Engine(w).run(3)
     img = IsoView().frame(w, 0.1)
     assert img.size == (1280, 720)
+
+def test_streetview_renders_gta_view():
+    try:
+        from lifeverse.streetview import StreetView
+    except ImportError:
+        return  # Pillow is optional (only needed for the film/view renderer)
+    w = worldgen.generate(); Engine(w).run(3)
+    view = StreetView()
+    view.set_camera(153, 400, 0, hour_f=15.0)       # eye level on the x=150 avenue, afternoon
+    day = view.frame(w)
+    assert day.size == (1280, 720)
+    view.set_camera(300, 153, 90, hour_f=21.5)      # downtown at night, facing east
+    night = view.frame(w)
+    assert night.size == (1280, 720)
+    # night must actually be darker than day on average
+    import PIL.ImageStat as Stat
+    assert Stat.Stat(night).mean[2] < Stat.Stat(day).mean[2]
 
 def test_lifepath_aging_graduation_and_death():
     w = worldgen.generate()

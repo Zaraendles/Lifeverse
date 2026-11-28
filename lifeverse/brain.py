@@ -59,14 +59,38 @@ def decide(world, c, rng):
         return "work", c.workplace_id
     return state, target
 
+def _route(x0, y0, x1, y1):
+    """Waypoints that keep a walker on the streets/sidewalks, like real people:
+    to the nearest avenue, along it, across, then to the door."""
+    from .worldgen import STREETS
+    if math.hypot(x1 - x0, y1 - y0) < 26:
+        return [(x1, y1)]
+    sx = min(STREETS, key=lambda s: abs(s - x0)) + 8      # sidewalk of nearest vertical street
+    sy = min(STREETS, key=lambda s: abs(s - y1)) + 8      # sidewalk of nearest horizontal street
+    pts = [(sx, y0), (sx, sy), (x1, sy), (x1, y1)]
+    out = []
+    for p in pts:
+        if not out or math.hypot(p[0] - out[-1][0], p[1] - out[-1][1]) > 2:
+            out.append(p)
+    return out
+
 def move_toward(c, building, speed):
-    dx, dy = building.x - c.x, building.y - c.y
-    d = math.hypot(dx, dy)
-    if d <= speed:
-        c.x, c.y = building.x, building.y
-        return True
-    c.x += dx / d * speed; c.y += dy / d * speed
-    return False
+    if c.path_for != building.id:
+        c.path = _route(c.x, c.y, building.x, building.y)
+        c.path_for = building.id
+    while c.path:
+        wx, wy = c.path[0]
+        dx, dy = wx - c.x, wy - c.y
+        d = math.hypot(dx, dy)
+        if d <= speed:
+            c.x, c.y = wx, wy
+            c.path.pop(0)
+            if not c.path:
+                return True
+            return False
+        c.x += dx / d * speed; c.y += dy / d * speed
+        return False
+    return math.hypot(building.x - c.x, building.y - c.y) <= speed
 
 def act_at(world, c, rng):
     """Perform the current state's activity (citizen is at target)."""

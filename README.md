@@ -8,6 +8,24 @@ and traffic — waking, working, eating, socialising, earning and spending —
 **whether you watch them or not.** You don't "play" LIFEVERSE. You *live in it*,
 or simply watch a world live.
 
+## v0.6 — GTA VIEW (street level, like the user asked: "look like GTA 6")
+No more picture-book camera. The view drops to **eye level, inside the city**:
+- 🎮 **Godot client is now a real street-level 3D world** — the same live simulation,
+  but you stand on the sidewalk: buildings tower over you with window facades that
+  **glow at night** (a separate emission texture lights the windows after dark),
+  roads have sidewalks and curbs, streetlights switch on at dusk, cars carry
+  headlights and taillights, citizens walk with a gentle bob, and the sky and
+  sun follow the simulation clock from dawn to a lit-up night.
+- 🚶 **WALK mode** — eye height ~1.7 m, WASD + mouse look: walk the avenues yourself.
+- 🚗 **DRIVE mode** — a chase camera behind a real simulation car (press **E** for
+  the next car); your citizen rides along through rush hour.
+- 🕊️ **FLY mode** — the old overview camera, kept as a fallback.
+- 🎬 **Demo film** (`python3 make_demo6.py` + ffmpeg) — a true-perspective Python
+  preview renderer (`lifeverse/streetview.py`, pinhole camera, not isometric):
+  a drive down the avenue at 15:00, a turn at the crossing, and a cruise through
+  the downtown canyon as sunset falls and the windows light up. The film is a
+  preview render of the viewpoint; the playable 3D is the Godot client.
+
 ## v0.4 — Lifepath update (modelled on Cities: Skylines II's citizen simulation)
 Studied from CS2's dev diaries & wiki, rebuilt in LIFEVERSE's own engine:
 - 👶➡️⚰️ **Full lifepath** — birth, school, graduation, first job, marriage, retirement at 65,
@@ -68,6 +86,12 @@ uvicorn lifeverse.api:app --port 8900
 ## Run the 3D world (Godot 4)
 1. Start the API above. 2. Open the `godot/` folder in Godot 4.x. 3. Press Play.
 The city, citizens and day/night sun are all built from the live simulation.
+
+**Controls (v0.6 GTA View):**
+- **1** — Walk mode: eye level (~1.7 m), **WASD** to walk, **mouse** to look, **Shift** to hurry
+- **2** — Drive mode: ride behind a simulation car, **E** switches to the next car
+- **3** — Fly mode: free camera (**WASD** + **Q/E** down/up, mouse look, **Shift** = fast)
+- **Esc** — release the mouse · click the window to capture it again
 
 ## Tests
 ```bash

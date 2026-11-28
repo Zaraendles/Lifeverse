@@ -108,3 +108,9 @@ Close-up camera like the gameplay videos: sidewalks along every street, traffic
 lights cycling at intersections, parked cars lining the roads, shop signs
 (MARKET / CAFE / OFFICE / FACTORY), and people big enough to see living their day.
 Film: `python3 make_demo4.py`.
+
+## v0.6 — GTA View + street-path walking
+True eye-level perspective renderer (`lifeverse/streetview.py`): stand on the
+avenue and watch the city live around you — day, dusk, night, streetlights,
+headlights, shop signs. Film: `python3 make_demo6.py`. Citizens now walk along
+streets and sidewalks to their destinations instead of cutting across blocks.
